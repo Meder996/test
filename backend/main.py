@@ -1,0 +1,178 @@
+import re
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from database import get_connection, init_db, list_products
+
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+app = FastAPI(title="Common Ground Shop", version="1.0.0")
+app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+
+class OrderItemRequest(BaseModel):
+    product_id: str = Field(min_length=1, max_length=80)
+    quantity: int = Field(ge=1, le=20)
+
+
+class OrderCreateRequest(BaseModel):
+    customer_name: str = Field(min_length=2, max_length=100)
+    customer_email: str = Field(min_length=5, max_length=254)
+    shipping_address: str = Field(min_length=8, max_length=500)
+    items: list[OrderItemRequest]
+
+
+@app.on_event("startup")
+def startup():
+    init_db()
+
+
+def product_response(product):
+    return {
+        "id": product["id"],
+        "name": product["name"],
+        "category": product["category"],
+        "price_cents": product["price_cents"],
+        "description": product["description"],
+        "image_url": product["image_url"],
+        "stock": product["stock"],
+    }
+
+
+@app.get("/", include_in_schema=False)
+def storefront():
+    return FileResponse(FRONTEND_DIR / "index.html")
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/api/products")
+def products(
+    search: str = Query(default="", max_length=100),
+    category: str = Query(default="", max_length=50),
+):
+    return [product_response(product) for product in list_products(search, category)]
+
+
+@app.get("/api/categories")
+def categories():
+    with get_connection() as connection:
+        rows = connection.execute(
+            "SELECT DISTINCT category FROM products ORDER BY category"
+        ).fetchall()
+    return [row["category"] for row in rows]
+
+
+@app.post("/api/orders", status_code=201)
+def create_order(order: OrderCreateRequest):
+    if not order.items:
+        raise HTTPException(status_code=422, detail="Add at least one item to your order.")
+    if len(order.items) > 20:
+        raise HTTPException(status_code=422, detail="An order can contain up to 20 different products.")
+
+    email = order.customer_email.strip()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+
+    customer_name = order.customer_name.strip()
+    shipping_address = order.shipping_address.strip()
+    if len(customer_name) < 2:
+        raise HTTPException(status_code=422, detail="Enter your name.")
+    if len(shipping_address) < 8:
+        raise HTTPException(status_code=422, detail="Enter a complete shipping address.")
+
+    product_ids = [item.product_id for item in order.items]
+    if len(product_ids) != len(set(product_ids)):
+        raise HTTPException(status_code=422, detail="Each product can only appear once in an order.")
+
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        selected_products = {}
+        total_cents = 0
+
+        for item in order.items:
+            product = connection.execute(
+                "SELECT * FROM products WHERE id = ?", (item.product_id,)
+            ).fetchone()
+            if product is None:
+                raise HTTPException(status_code=404, detail="One of the selected products is unavailable.")
+            if item.quantity > product["stock"]:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Only {product['stock']} left in stock for {product['name']}.",
+                )
+            selected_products[item.product_id] = product
+            total_cents += product["price_cents"] * item.quantity
+
+        cursor = connection.execute(
+            """
+            INSERT INTO orders (customer_name, customer_email, shipping_address, total_cents)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                customer_name,
+                email,
+                shipping_address,
+                total_cents,
+            ),
+        )
+        order_id = cursor.lastrowid
+
+        for item in order.items:
+            product = selected_products[item.product_id]
+            connection.execute(
+                """
+                INSERT INTO order_items
+                    (order_id, product_id, product_name, quantity, unit_price_cents)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (order_id, item.product_id, product["name"], item.quantity, product["price_cents"]),
+            )
+            connection.execute(
+                "UPDATE products SET stock = stock - ? WHERE id = ?",
+                (item.quantity, item.product_id),
+            )
+
+    return {
+        "order_id": order_id,
+        "total_cents": total_cents,
+        "status": "confirmed",
+        "message": "Your order is confirmed. No payment has been collected.",
+    }
+
+
+@app.get("/api/orders/{order_id}")
+def get_order(order_id: int):
+    with get_connection() as connection:
+        order = connection.execute(
+            """
+            SELECT id, customer_name, total_cents, created_at
+            FROM orders WHERE id = ?
+            """,
+            (order_id,),
+        ).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="Order not found.")
+        items = connection.execute(
+            """
+            SELECT product_id, product_name, quantity, unit_price_cents
+            FROM order_items WHERE order_id = ? ORDER BY id
+            """,
+            (order_id,),
+        ).fetchall()
+
+    return {
+        "order_id": order["id"],
+        "customer_name": order["customer_name"],
+        "total_cents": order["total_cents"],
+        "created_at": order["created_at"],
+        "items": [dict(item) for item in items],
+    }
