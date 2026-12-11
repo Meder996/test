@@ -1,16 +1,15 @@
-# Render blueprint: deploys the Dockerfile and keeps the SQLite file on a disk.
+# Render blueprint (free plan, no card needed).
+# Free web services cannot attach a disk, so the SQLite file is lost on each
+# deploy or restart. Good for a demo. For a real shop, use plan: starter and
+# the disk block from README.md ("Keep the data").
 services:
   - type: web
     name: common-ground-shop
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
     autoDeploy: true
-    disk:
-      name: shop-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: DATABASE_PATH
         value: /data/shop.db

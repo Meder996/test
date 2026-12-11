@@ -30,14 +30,27 @@ Settings come from environment variables:
 | `DATABASE_PATH` | `backend/shop.db` | Where the SQLite file lives. Point it to a disk on the host. |
 | `COOKIE_SECURE` | `0` | Set to `1` on a public HTTPS site, so the session cookie is only sent over HTTPS. |
 
-### Option A: Render (easiest, has a disk)
+### Option A: Render (easiest)
 
 1. Push this project to a GitHub repository.
 2. On [render.com](https://render.com), choose **New → Blueprint**, then pick the repository. Render reads `render.yaml`.
-3. Apply the blueprint. Render builds the `Dockerfile`, mounts a 1 GB disk at `/data`, and sets `DATABASE_PATH=/data/shop.db` and `COOKIE_SECURE=1`.
+3. Apply the blueprint. Render builds the `Dockerfile` on the **free** plan and sets `DATABASE_PATH=/data/shop.db` and `COOKIE_SECURE=1`. No card is needed.
 4. Wait for the build, then open the `https://<name>.onrender.com` link. The shop is live.
 
-A disk with a web service needs a paid plan. On a free plan the disk is not kept, so the database and accounts are lost on each deploy.
+Free limits: the service sleeps after 15 minutes without visitors, and it has no disk. The SQLite file is lost on each deploy or restart, so orders and accounts reset. That is fine for a demo, not for customers.
+
+#### Keep the data (paid)
+
+A persistent disk needs a paid instance. In `render.yaml`, change `plan: free` to `plan: starter` and add:
+
+```yaml
+    disk:
+      name: shop-data
+      mountPath: /data
+      sizeGB: 1
+```
+
+Then apply the blueprint again in Render. The database moves to the disk and stays after each deploy.
 
 ### Option B: Any Docker host (Fly.io, Railway, a VPS)
 
@@ -76,7 +89,7 @@ Keep one worker while the database is SQLite.
 - Validated checkout that checks inventory and saves orders atomically
 - Customer accounts with a signed-in header and a sign-in dialog
 - Order lookup API and interactive API docs
-- Docker server files and a Render blueprint for a public HTTPS deploy
+- Docker server files and a free Render blueprint for a public HTTPS deploy
 
 ## Accounts
 
