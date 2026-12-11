@@ -119,6 +119,26 @@ button {
   color: var(--green);
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.account-trigger {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #56584f;
+  cursor: pointer;
+  font-size: 12px;
+  transition: color 160ms ease;
+}
+
+.account-trigger:hover {
+  color: var(--green);
+}
+
 .cart-trigger {
   display: inline-flex;
   align-items: center;
@@ -654,6 +674,101 @@ h2 em {
   }
 }
 
+.account-dialog {
+  width: min(100% - 24px, 420px);
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 24px 80px rgba(20, 25, 16, 0.22);
+}
+
+.account-dialog::backdrop {
+  background: rgba(31, 35, 29, 0.48);
+  backdrop-filter: blur(2px);
+}
+
+.account-content {
+  padding: 18px 30px 30px;
+}
+
+.account-form {
+  padding-top: 4px;
+}
+
+.account-form h3 {
+  margin-bottom: 6px;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.account-form label {
+  display: block;
+  margin-top: 12px;
+}
+
+.account-form label span {
+  display: block;
+  margin-bottom: 5px;
+  color: #65675e;
+  font-size: 9px;
+}
+
+.account-form input {
+  width: 100%;
+  min-height: 39px;
+  padding: 9px 10px;
+  border: 1px solid #deded5;
+  border-radius: 0;
+  outline-color: #92a17d;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.account-switch {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.account-switch button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green-dark);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.account-signed-in {
+  padding: 22px 0 6px;
+}
+
+.account-signed-in h3 {
+  margin-bottom: 8px;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.account-signed-in p {
+  margin-bottom: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.account-signout {
+  width: 100%;
+  margin-top: 20px;
+}
+
 .cart-panel {
   min-height: 100%;
   display: flex;
@@ -958,6 +1073,18 @@ h2 em {
 
   .main-nav {
     display: none;
+  }
+
+  .header-actions {
+    gap: 14px;
+  }
+
+  .account-trigger {
+    font-size: 11px;
+  }
+
+  .account-content {
+    padding: 14px 21px 24px;
   }
 
   .hero {

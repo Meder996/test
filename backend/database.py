@@ -1,9 +1,12 @@
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
 
-DATABASE_PATH = Path(__file__).with_name("shop.db")
+DATABASE_PATH = Path(
+    os.environ.get("DATABASE_PATH") or Path(__file__).with_name("shop.db")
+)
 
 PRODUCTS = [
     (
@@ -94,6 +97,7 @@ def get_connection():
 
 
 def init_db():
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     with get_connection() as connection:
         connection.executescript(
             """
@@ -123,6 +127,21 @@ def init_db():
                 product_name TEXT NOT NULL,
                 quantity INTEGER NOT NULL CHECK (quantity > 0),
                 unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents >= 0)
+            );
+
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
             """
         )

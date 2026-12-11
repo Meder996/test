@@ -25,7 +25,19 @@ const elements = {
   placeOrder: document.querySelector("#place-order"),
   confirmation: document.querySelector("#order-confirmation"),
   confirmationCopy: document.querySelector("#confirmation-copy"),
+  accountDialog: document.querySelector("#account-dialog"),
+  accountLabel: document.querySelector("#account-label"),
+  accountSignedOut: document.querySelector("#account-signed-out"),
+  accountSignedIn: document.querySelector("#account-signed-in"),
+  accountName: document.querySelector("#account-name"),
+  accountEmail: document.querySelector("#account-email"),
+  signInForm: document.querySelector("#sign-in-form"),
+  registerForm: document.querySelector("#register-form"),
+  signInSwitch: document.querySelector("#sign-in-switch"),
+  registerSwitch: document.querySelector("#register-switch"),
 };
+
+state.user = null;
 
 function readCart() {
   try {
@@ -270,6 +282,93 @@ function changeCart(productId, action) {
   renderCart();
 }
 
+function showAccountForm(formName) {
+  const showRegister = formName === "register";
+  elements.signInForm.hidden = showRegister;
+  elements.registerForm.hidden = !showRegister;
+  elements.signInSwitch.hidden = !showRegister;
+  elements.registerSwitch.hidden = showRegister;
+  elements.signInForm.querySelector(".checkout-error").hidden = true;
+  elements.registerForm.querySelector(".checkout-error").hidden = true;
+}
+
+function renderAccount() {
+  const user = state.user;
+  elements.accountLabel.textContent = user ? user.name.split(" ")[0] : "Sign in";
+  elements.accountSignedOut.hidden = Boolean(user);
+  elements.accountSignedIn.hidden = !user;
+
+  if (user) {
+    elements.accountName.textContent = user.name;
+    elements.accountEmail.textContent = user.email;
+    const form = elements.checkoutForm;
+    if (!form.customer_name.value) form.customer_name.value = user.name;
+    if (!form.customer_email.value) form.customer_email.value = user.email;
+  }
+}
+
+async function loadAccount() {
+  try {
+    const response = await fetch("/api/auth/me");
+    state.user = response.ok ? await response.json() : null;
+  } catch (error) {
+    console.error("Could not check the account:", error);
+    state.user = null;
+  }
+  renderAccount();
+}
+
+async function submitAccount(event, path) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const errorBox = form.querySelector(".checkout-error");
+  const submitButton = form.querySelector("button[type=submit]");
+  errorBox.hidden = true;
+  submitButton.disabled = true;
+
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.fromEntries(new FormData(form))),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = Array.isArray(result.detail)
+        ? result.detail.map((issue) => issue.msg).join(" ")
+        : result.detail;
+      throw new Error(message || "Your account request could not be completed. Please try again.");
+    }
+
+    state.user = result;
+    form.reset();
+    showAccountForm("sign-in");
+    renderAccount();
+    elements.accountDialog.close();
+    showNotice(`Signed in as ${result.name} (${result.email}).`);
+  } catch (error) {
+    console.error("Could not complete the account request:", error);
+    errorBox.textContent = error.message;
+    errorBox.hidden = false;
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+
+async function signOut() {
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } catch (error) {
+    console.error("Could not sign out:", error);
+  }
+  state.user = null;
+  elements.checkoutForm.customer_name.value = "";
+  elements.checkoutForm.customer_email.value = "";
+  renderAccount();
+  elements.accountDialog.close();
+  showNotice("You are signed out.");
+}
+
 async function loadShop() {
   try {
     const [productsResponse, categoriesResponse] = await Promise.all([
@@ -379,5 +478,20 @@ elements.cartDialog.addEventListener("click", (event) => {
 });
 elements.checkoutForm.addEventListener("submit", placeOrder);
 
+document.querySelector("#open-account").addEventListener("click", () => {
+  renderAccount();
+  elements.accountDialog.showModal();
+});
+document.querySelector("#close-account").addEventListener("click", () => elements.accountDialog.close());
+document.querySelector("#show-register").addEventListener("click", () => showAccountForm("register"));
+document.querySelector("#show-sign-in").addEventListener("click", () => showAccountForm("sign-in"));
+document.querySelector("#sign-out").addEventListener("click", signOut);
+elements.accountDialog.addEventListener("click", (event) => {
+  if (event.target === elements.accountDialog) elements.accountDialog.close();
+});
+elements.signInForm.addEventListener("submit", (event) => submitAccount(event, "/api/auth/login"));
+elements.registerForm.addEventListener("submit", (event) => submitAccount(event, "/api/auth/register"));
+
 renderCart();
+loadAccount();
 loadShop();

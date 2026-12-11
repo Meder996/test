@@ -1,0 +1,18 @@
+# Render blueprint: deploys the Dockerfile and keeps the SQLite file on a disk.
+services:
+  - type: web
+    name: common-ground-shop
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: shop-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_PATH
+        value: /data/shop.db
+      - key: COOKIE_SECURE
+        value: "1"

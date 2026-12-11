@@ -1,15 +1,29 @@
+import os
 import re
 from pathlib import Path
+from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Cookie, FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from auth import (
+    SESSION_COOKIE,
+    SESSION_DAYS,
+    create_session,
+    delete_session,
+    hash_password,
+    user_from_session,
+    verify_password,
+)
 from database import get_connection, init_db, list_products
 
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+# Set COOKIE_SECURE=1 when the site is served over HTTPS.
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0").lower() in {"1", "true", "yes"}
 
 app = FastAPI(title="Common Ground Shop", version="1.0.0")
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
@@ -25,6 +39,17 @@ class OrderCreateRequest(BaseModel):
     customer_email: str = Field(min_length=5, max_length=254)
     shipping_address: str = Field(min_length=8, max_length=500)
     items: list[OrderItemRequest]
+
+
+class RegisterRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=200)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=200)
 
 
 @app.on_event("startup")
@@ -54,6 +79,76 @@ def health():
     return {"status": "ok"}
 
 
+def set_session_cookie(response: Response, token: str):
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=token,
+        max_age=SESSION_DAYS * 24 * 60 * 60,
+        httponly=True,
+        samesite="lax",
+        secure=COOKIE_SECURE,
+        path="/",
+    )
+
+
+@app.get("/api/auth/me")
+def current_account(session: Optional[str] = Cookie(default=None)):
+    user = user_from_session(session)
+    if user is None:
+        raise HTTPException(status_code=401, detail="You are not signed in.")
+    return {"id": user["id"], "name": user["name"], "email": user["email"]}
+
+
+@app.post("/api/auth/register", status_code=201)
+def register(payload: RegisterRequest, response: Response):
+    name = payload.name.strip()
+    email = payload.email.strip().lower()
+    if len(name) < 2:
+        raise HTTPException(status_code=422, detail="Enter your name.")
+    if not EMAIL_PATTERN.fullmatch(email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+
+    with get_connection() as connection:
+        existing = connection.execute(
+            "SELECT 1 FROM users WHERE email = ?", (email,)
+        ).fetchone()
+        if existing is not None:
+            raise HTTPException(
+                status_code=409, detail="An account with this email already exists."
+            )
+        cursor = connection.execute(
+            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            (name, email, hash_password(payload.password)),
+        )
+        user_id = cursor.lastrowid
+
+    set_session_cookie(response, create_session(user_id))
+    return {"id": user_id, "name": name, "email": email}
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginRequest, response: Response):
+    email = payload.email.strip().lower()
+    with get_connection() as connection:
+        user = connection.execute(
+            "SELECT id, name, email, password_hash FROM users WHERE email = ?",
+            (email,),
+        ).fetchone()
+
+    if user is None or not verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+
+    set_session_cookie(response, create_session(user["id"]))
+    return {"id": user["id"], "name": user["name"], "email": user["email"]}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response, session: Optional[str] = Cookie(default=None)):
+    delete_session(session)
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"status": "signed out"}
+
+
 @app.get("/api/products")
 def products(
     search: str = Query(default="", max_length=100),
@@ -79,7 +174,7 @@ def create_order(order: OrderCreateRequest):
         raise HTTPException(status_code=422, detail="An order can contain up to 20 different products.")
 
     email = order.customer_email.strip()
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+    if not EMAIL_PATTERN.fullmatch(email):
         raise HTTPException(status_code=422, detail="Enter a valid email address.")
 
     customer_name = order.customer_name.strip()

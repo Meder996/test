@@ -1,0 +1,11 @@
+.git
+.gitignore
+.DS_Store
+.freebuff
+backend/.venv
+backend/__pycache__
+backend/*.db
+backend/*.db-shm
+backend/*.db-wal
+**/*.pyc
+.env
