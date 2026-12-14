@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Create a Common Ground account to save your details at checkout." />
+    <meta name="theme-color" content="#f6f5f0" />
+    <title>Create an account — Common Ground</title>
+    <link rel="stylesheet" href="/static/css/style.css" />
+    <script src="/static/js/shop-api.js" defer></script>
+  </head>
+  <body>
+    <div class="announcement">A little something for your everyday <span>✳</span> Thoughtfully picked, always.</div>
+    <header class="site-header">
+      <a class="wordmark" href="/" aria-label="Common Ground home">
+        <span class="wordmark-mark" aria-hidden="true">cg</span>
+        <span>common ground</span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a href="/">Shop all</a>
+        <a href="/#our-story">Our story</a>
+      </nav>
+      <div class="header-actions">
+        <a class="account-trigger" href="/">Sign in</a>
+      </div>
+    </header>
+
+    <main class="auth-page">
+      <div class="auth-card">
+        <p class="eyebrow">New account</p>
+        <h1>Join <em>common ground</em></h1>
+        <p class="auth-lead">
+          Create an account and your name and email fill themselves in at checkout. It takes about ten seconds.
+        </p>
+
+        <form class="auth-form" id="register-form" novalidate>
+          <label>
+            <span>Your name</span>
+            <input
+              name="name"
+              type="text"
+              autocomplete="name"
+              minlength="2"
+              maxlength="100"
+              required
+            />
+          </label>
+          <label>
+            <span>Email address</span>
+            <input
+              name="email"
+              type="email"
+              autocomplete="email"
+              inputmode="email"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              maxlength="254"
+              required
+            />
+          </label>
+          <label>
+            <span>Password (at least 8 characters)</span>
+            <input
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="200"
+              required
+            />
+          </label>
+          <label>
+            <span>Repeat your password</span>
+            <input
+              name="password_repeat"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="200"
+              required
+            />
+          </label>
+          <button class="button button-dark auth-submit" type="submit">Create account</button>
+          <p class="checkout-error" id="register-error" role="alert" hidden></p>
+        </form>
+
+        <div class="auth-signed-in" id="already-signed-in" hidden>
+          You are signed in as <strong id="signed-in-email"></strong>.
+          <a href="/">Go to the shop</a>.
+        </div>
+
+        <p class="auth-switch">Already have an account? <a href="/">Sign in on the home page</a></p>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <a class="wordmark footer-wordmark" href="/">
+        <span class="wordmark-mark" aria-hidden="true">cg</span>
+        <span>common ground</span>
+      </a>
+      <p>Good things for the everyday.</p>
+      <span>© Common Ground</span>
+    </footer>
+
+    <script>
+      (function () {
+        "use strict";
+
+        const form = document.querySelector("#register-form");
+        const errorBox = document.querySelector("#register-error");
+        const submitButton = form.querySelector("button[type=submit]");
+        const signedInBox = document.querySelector("#already-signed-in");
+        const signedInEmail = document.querySelector("#signed-in-email");
+
+        function showError(message) {
+          errorBox.textContent = message;
+          errorBox.hidden = false;
+        }
+
+        form.addEventListener("submit", async function (event) {
+          event.preventDefault();
+          errorBox.hidden = true;
+
+          const values = Object.fromEntries(new FormData(form));
+          const name = (values.name || "").trim();
+          const email = (values.email || "").trim();
+          const password = values.password || "";
+
+          if (name.length < 2) return showError("Enter your name.");
+          if (!email.includes("@")) return showError("Enter a valid email address.");
+          if (password.length < 8) return showError("Use at least 8 characters for the password.");
+          if (password !== values.password_repeat) return showError("The two passwords are not the same.");
+
+          submitButton.disabled = true;
+          try {
+            await window.ShopAPI.register(name, email, password);
+            submitButton.textContent = "Account created. Opening the shop…";
+            window.location.assign("/");
+          } catch (error) {
+            showError(error.message);
+            submitButton.disabled = false;
+          }
+        });
+
+        window.addEventListener("DOMContentLoaded", async function () {
+          const user = await window.ShopAPI.currentUser();
+          if (!user) return;
+          signedInEmail.textContent = user.email;
+          signedInBox.hidden = false;
+          form.hidden = true;
+        });
+      })();
+    </script>
+  </body>
+</html>
