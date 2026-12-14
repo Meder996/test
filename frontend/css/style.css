@@ -1304,3 +1304,100 @@ h2 em {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Standalone pages (register.html) ---------- */
+
+.account-switch a {
+  color: var(--green-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-page {
+  min-height: 70vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 64px 20px 110px;
+}
+
+.auth-card {
+  width: min(100%, 470px);
+  padding: 36px 34px 32px;
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+
+.auth-card .eyebrow {
+  margin-bottom: 10px;
+}
+
+.auth-card h1 {
+  margin-bottom: 10px;
+  font-size: 38px;
+  line-height: 1.05;
+}
+
+.auth-lead {
+  margin-bottom: 8px;
+  color: #696a61;
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.auth-form label {
+  display: block;
+  margin-top: 16px;
+}
+
+.auth-form label span {
+  display: block;
+  margin-bottom: 6px;
+  color: #65675e;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.auth-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #deded5;
+  outline-color: #92a17d;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.auth-form .checkout-error {
+  margin-top: 14px;
+}
+
+.auth-switch {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.auth-switch a {
+  color: var(--green-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-signed-in {
+  margin-top: 18px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: #f4f4ea;
+  font-size: 11px;
+  line-height: 1.7;
+}

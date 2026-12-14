@@ -32,9 +32,6 @@ const elements = {
   accountName: document.querySelector("#account-name"),
   accountEmail: document.querySelector("#account-email"),
   signInForm: document.querySelector("#sign-in-form"),
-  registerForm: document.querySelector("#register-form"),
-  signInSwitch: document.querySelector("#sign-in-switch"),
-  registerSwitch: document.querySelector("#register-switch"),
 };
 
 state.user = null;
@@ -282,16 +279,6 @@ function changeCart(productId, action) {
   renderCart();
 }
 
-function showAccountForm(formName) {
-  const showRegister = formName === "register";
-  elements.signInForm.hidden = showRegister;
-  elements.registerForm.hidden = !showRegister;
-  elements.signInSwitch.hidden = !showRegister;
-  elements.registerSwitch.hidden = showRegister;
-  elements.signInForm.querySelector(".checkout-error").hidden = true;
-  elements.registerForm.querySelector(".checkout-error").hidden = true;
-}
-
 function renderAccount() {
   const user = state.user;
   elements.accountLabel.textContent = user ? user.name.split(" ")[0] : "Sign in";
@@ -308,17 +295,11 @@ function renderAccount() {
 }
 
 async function loadAccount() {
-  try {
-    const response = await fetch("/api/auth/me");
-    state.user = response.ok ? await response.json() : null;
-  } catch (error) {
-    console.error("Could not check the account:", error);
-    state.user = null;
-  }
+  state.user = await ShopAPI.currentUser();
   renderAccount();
 }
 
-async function submitAccount(event, path) {
+async function submitAccount(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const errorBox = form.querySelector(".checkout-error");
@@ -327,25 +308,14 @@ async function submitAccount(event, path) {
   submitButton.disabled = true;
 
   try {
-    const response = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.fromEntries(new FormData(form))),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const message = Array.isArray(result.detail)
-        ? result.detail.map((issue) => issue.msg).join(" ")
-        : result.detail;
-      throw new Error(message || "Your account request could not be completed. Please try again.");
-    }
+    const values = Object.fromEntries(new FormData(form));
+    const user = await ShopAPI.login(values.email, values.password);
 
-    state.user = result;
+    state.user = user;
     form.reset();
-    showAccountForm("sign-in");
     renderAccount();
     elements.accountDialog.close();
-    showNotice(`Signed in as ${result.name} (${result.email}).`);
+    showNotice(`Signed in as ${user.name} (${user.email}).`);
   } catch (error) {
     console.error("Could not complete the account request:", error);
     errorBox.textContent = error.message;
@@ -357,7 +327,7 @@ async function submitAccount(event, path) {
 
 async function signOut() {
   try {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await ShopAPI.logout();
   } catch (error) {
     console.error("Could not sign out:", error);
   }
@@ -371,15 +341,12 @@ async function signOut() {
 
 async function loadShop() {
   try {
-    const [productsResponse, categoriesResponse] = await Promise.all([
-      fetch("/api/products"),
-      fetch("/api/categories"),
+    const [products, categories] = await Promise.all([
+      ShopAPI.listProducts(),
+      ShopAPI.listCategories(),
     ]);
-    if (!productsResponse.ok || !categoriesResponse.ok) {
-      throw new Error("The shop catalog could not be loaded.");
-    }
-    state.products = await productsResponse.json();
-    state.categories = await categoriesResponse.json();
+    state.products = products;
+    state.categories = categories;
     state.cart = Object.fromEntries(
       Object.entries(state.cart).filter(([id, quantity]) => {
         const product = productById(id);
@@ -414,18 +381,7 @@ async function placeOrder(event) {
   };
 
   try {
-    const response = await fetch("/api/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const result = await response.json();
-    if (!response.ok) {
-      const message = Array.isArray(result.detail)
-        ? result.detail.map((issue) => issue.msg).join(" ")
-        : result.detail;
-      throw new Error(message || "Your order could not be placed. Please try again.");
-    }
+    const result = await ShopAPI.createOrder(payload);
 
     state.cart = {};
     saveCart();
@@ -434,7 +390,7 @@ async function placeOrder(event) {
     elements.cartSummary.hidden = true;
     elements.cartLines.hidden = true;
     elements.cartEmpty.hidden = true;
-    elements.confirmationCopy.textContent = `Order #${result.order_id} is confirmed for ${money(result.total_cents)}. A confirmation would be sent to ${payload.customer_email}. No payment was collected.`;
+    elements.confirmationCopy.textContent = `Order ${result.reference} is confirmed for ${money(result.total_cents)}. A confirmation would be sent to ${payload.customer_email}. No payment was collected.`;
     elements.confirmation.hidden = false;
   } catch (error) {
     console.error("Could not place the order:", error);
@@ -483,14 +439,11 @@ document.querySelector("#open-account").addEventListener("click", () => {
   elements.accountDialog.showModal();
 });
 document.querySelector("#close-account").addEventListener("click", () => elements.accountDialog.close());
-document.querySelector("#show-register").addEventListener("click", () => showAccountForm("register"));
-document.querySelector("#show-sign-in").addEventListener("click", () => showAccountForm("sign-in"));
 document.querySelector("#sign-out").addEventListener("click", signOut);
 elements.accountDialog.addEventListener("click", (event) => {
   if (event.target === elements.accountDialog) elements.accountDialog.close();
 });
-elements.signInForm.addEventListener("submit", (event) => submitAccount(event, "/api/auth/login"));
-elements.registerForm.addEventListener("submit", (event) => submitAccount(event, "/api/auth/register"));
+elements.signInForm.addEventListener("submit", submitAccount);
 
 renderCart();
 loadAccount();

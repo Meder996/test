@@ -9,8 +9,9 @@
     />
     <meta name="theme-color" content="#f6f5f0" />
     <title>Common Ground — Good things, chosen well</title>
-    <link rel="stylesheet" href="/static/style.css" />
-    <script src="/static/script.js" defer></script>
+    <link rel="stylesheet" href="/static/css/style.css" />
+    <script src="/static/js/shop-api.js" defer></script>
+    <script src="/static/js/app.js" defer></script>
   </head>
   <body>
     <div class="announcement">A little something for your everyday <span>✳</span> Thoughtfully picked, always.</div>
@@ -129,7 +130,17 @@
             </label>
             <label>
               <span>Email address</span>
-              <input name="customer_email" type="email" autocomplete="email" maxlength="254" required />
+              <input
+                name="customer_email"
+                type="email"
+                autocomplete="email"
+                inputmode="email"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                maxlength="254"
+                required
+              />
             </label>
             <label>
               <span>Shipping address</span>
@@ -166,7 +177,17 @@
             <form class="account-form" id="sign-in-form">
               <label>
                 <span>Email address</span>
-                <input name="email" type="email" autocomplete="email" maxlength="254" required />
+                <input
+                  name="email"
+                  type="email"
+                  autocomplete="email"
+                  inputmode="email"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
+                  maxlength="254"
+                  required
+                />
               </label>
               <label>
                 <span>Password</span>
@@ -175,26 +196,7 @@
               <button class="button button-dark checkout-button" type="submit">Sign in</button>
               <p class="checkout-error" role="alert" hidden></p>
             </form>
-            <p class="account-switch" id="register-switch">New here? <button id="show-register" type="button">Create an account</button></p>
-
-            <form class="account-form" id="register-form" hidden>
-              <h3>Create your account</h3>
-              <label>
-                <span>Your name</span>
-                <input name="name" type="text" autocomplete="name" minlength="2" maxlength="100" required />
-              </label>
-              <label>
-                <span>Email address</span>
-                <input name="email" type="email" autocomplete="email" maxlength="254" required />
-              </label>
-              <label>
-                <span>Password (at least 8 characters)</span>
-                <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required />
-              </label>
-              <button class="button button-dark checkout-button" type="submit">Create account</button>
-              <p class="checkout-error" role="alert" hidden></p>
-            </form>
-            <p class="account-switch" id="sign-in-switch" hidden>Already have an account? <button id="show-sign-in" type="button">Sign in</button></p>
+            <p class="account-switch">New here? <a href="/register">Create an account</a></p>
           </div>
 
           <div class="account-signed-in" id="account-signed-in" hidden>
